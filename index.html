@@ -1,0 +1,330 @@
+<!-- ... existing code ... -->
+    <!-- IN-GAME HUD OVERLAY -->
+    <div id="hudOverlay" class="absolute top-0 left-0 w-full px-1.5 py-1 pr-10 sm:p-2 sm:pr-12 flex flex-row justify-between items-center gap-1 z-10 pointer-events-none hidden">
+        <!-- Left: Lives, Active Weapon & Score -->
+        <div class="flex items-center gap-1 sm:gap-2 bg-black/55 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full border border-red-900/40 backdrop-blur-sm">
+            <!-- Vidas (10 Hearts) -->
+            <div class="flex items-center">
+                <div id="livesContainer" class="flex space-x-0.5">
+                    <!-- Heart icons populated dynamically -->
+                </div>
+            </div>
+            <div class="h-3 sm:h-4 w-px bg-red-800/40"></div>
+            <!-- Active Weapon Indicator -->
+            <div id="weaponBadge" class="flex items-center space-x-1 bg-emerald-950/70 px-1.5 py-0.5 sm:px-2 sm:py-0.5 rounded-full border border-emerald-500/40 text-emerald-300 pointer-events-auto cursor-pointer">
+                <i id="weaponIcon" class="fa-solid fa-crosshair text-emerald-400 text-[9px] sm:text-xs"></i>
+                <span id="weaponName" class="font-bold font-fredoka text-[9px] sm:text-[11px] uppercase tracking-wider">PISTOLA</span>
+                <i class="fa-solid fa-arrows-rotate text-[8px] text-emerald-400/80"></i>
+            </div>
+            <!-- Unlocked Arsenal Quick-Select Bar -->
+            <div id="unlockedWeaponsBar" class="flex items-center space-x-0.5 pointer-events-auto">
+                <!-- Dynamically populated buttons for each unlocked weapon -->
+            </div>
+            <div class="h-3 sm:h-4 w-px bg-red-800/40"></div>
+            <!-- ATP Score -->
+            <div class="flex items-center space-x-1">
+                <i class="fa-solid fa-bolt text-sky-400 text-[10px] sm:text-sm"></i>
+                <span id="scoreText" class="text-xs sm:text-base font-bold font-fredoka text-sky-300">0</span>
+            </div>
+        </div>
+
+        <!-- Center: Progress Bar -->
+        <div class="hidden sm:flex w-full max-w-[120px] md:max-w-xs bg-black/55 p-1 rounded-full border border-red-900/40 backdrop-blur-sm items-center space-x-1.5">
+            <i class="fa-solid fa-circle-dot text-red-500 text-[9px]"></i>
+            <div class="relative w-full bg-red-950/80 rounded-full h-2 overflow-hidden border border-red-900/50">
+                <div id="progressBar" class="bg-gradient-to-r from-red-600 via-sky-400 to-rose-500 h-full w-0 transition-all duration-200 rounded-full"></div>
+            </div>
+            <i class="fa-solid fa-heart-pulse text-rose-500 text-[10px] animate-pulse"></i>
+        </div>
+
+        <!-- Right: Timer -->
+        <div class="bg-black/55 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full border border-red-900/40 backdrop-blur-sm flex items-center space-x-1">
+            <i class="fa-regular fa-clock text-rose-400 text-[9px] sm:text-xs"></i>
+            <span id="timerText" class="text-[10px] sm:text-sm font-mono font-bold text-rose-200">00:00.0</span>
+        </div>
+    </div>
+
+    <!-- Mobile Jump Button (Left Side - Enlarged) -->
+    <div id="jumpBtnContainer" class="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 z-20 pointer-events-auto hidden">
+        <button id="jumpButton" class="w-24 h-24 sm:w-28 sm:h-28 bg-gradient-to-tr from-red-600 to-rose-400 active:scale-90 text-white text-3xl sm:text-4xl rounded-full shadow-xl border-2 border-rose-200/80 flex flex-col items-center justify-center glow-red opacity-90">
+            <i class="fa-solid fa-arrow-up"></i>
+            <span class="text-[11px] sm:text-xs font-bold tracking-wider uppercase leading-none mt-1">Saltar</span>
+        </button>
+    </div>
+
+    <!-- Mobile Shoot Button Overlay (kept hidden in favor of tap-to-shoot anywhere outside jump button) -->
+<!-- ... existing code ... -->
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        // Visual scale (zoom-out) so more of the game world fits on screen
+        let VIEW_SCALE = 1;
+        let viewWidth = window.innerWidth;
+        let viewHeight = window.innerHeight;
+
+        function resizeCanvas() {
+            const w = window.visualViewport ? Math.round(window.visualViewport.width) : (document.documentElement.clientWidth || window.innerWidth);
+            const h = window.visualViewport ? Math.round(window.visualViewport.height) : (document.documentElement.clientHeight || window.innerHeight);
+            canvas.width = w;
+            canvas.height = h;
+            // Slightly zoomed out on mobile/smaller screens so much more of the artery is visible
+            VIEW_SCALE = w <= 1024 ? 0.72 : 0.85;
+            viewWidth = Math.round(w / VIEW_SCALE);
+            viewHeight = Math.round(h / VIEW_SCALE);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', resizeCanvas);
+        }
+        resizeCanvas();
+
+        function toWorldCoords(clientX, clientY) {
+            return {
+                x: clientX / VIEW_SCALE,
+                y: clientY / VIEW_SCALE
+            };
+        }
+<!-- ... existing code ... -->
+        window.addEventListener('mousemove', (e) => {
+            const p = toWorldCoords(e.clientX, e.clientY);
+            mousePos.x = p.x;
+            mousePos.y = p.y;
+        });
+
+        // Left-side Jump Button (Touch & Mouse)
+<!-- ... existing code ... -->
+                e.preventDefault();
+                activeShootTouchId = t.identifier;
+                isTouchShooting = true;
+                const p = toWorldCoords(t.clientX, t.clientY);
+                mousePos.x = p.x;
+                mousePos.y = p.y;
+                fireCurrentWeapon(p.x, p.y);
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (gameState !== STATE_PLAYING) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === activeShootTouchId) {
+                    const p = toWorldCoords(t.clientX, t.clientY);
+                    mousePos.x = p.x;
+                    mousePos.y = p.y;
+                }
+            }
+        }, { passive: true });
+<!-- ... existing code ... -->
+        function renderUnlockedWeaponsBar() {
+            const bar = document.getElementById('unlockedWeaponsBar');
+            if (!bar) return;
+            bar.innerHTML = '';
+
+            unlockedWeapons.forEach((wp) => {
+                const isSelected = activeWeapon.id === wp.id;
+                const btn = document.createElement('button');
+                btn.className = `w-5 h-5 sm:w-6 sm:h-6 rounded-full border flex items-center justify-center text-[9px] sm:text-[10px] transition-all duration-150 ${
+                    isSelected 
+                        ? 'border-white bg-white/20 scale-110 shadow-md ring-1 ring-white/40' 
+                        : 'border-white/30 bg-black/40 hover:bg-white/10 opacity-70'
+                }`;
+                btn.style.borderColor = isSelected ? wp.color : `${wp.color}66`;
+<!-- ... existing code ... -->
+        function getArteryBounds(x) {
+            const h = viewHeight;
+            const waveAmp = Math.min(120, h * 0.14);
+            const subWaveAmp = Math.min(50, h * 0.06);
+            const centerY = h / 2 + Math.sin(x * 0.0012) * waveAmp + Math.sin(x * 0.003) * subWaveAmp;
+            const baseGap = Math.min(280, h * 0.56);
+            const gap = baseGap + Math.cos(x * 0.002) * Math.min(40, h * 0.06);
+            return {
+                top: Math.max(24, centerY - gap / 2),
+                bottom: Math.min(h - 16, centerY + gap / 2),
+                center: centerY,
+                gap: gap
+            };
+        }
+<!-- ... existing code ... -->
+        window.addEventListener('mousedown', (e) => {
+            if (gameState !== STATE_PLAYING) return;
+            if (e.target.closest('button')) return;
+            if (e.button === 0) {
+                isMouseDown = true;
+                const p = toWorldCoords(e.clientX, e.clientY);
+                fireCurrentWeapon(p.x, p.y);
+            }
+        });
+<!-- ... existing code ... -->
+        function updateHUDLives() {
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < MAX_LIVES; i++) {
+                const heart = document.createElement('i');
+                if (i < lives) {
+                    heart.className = 'fa-solid fa-heart text-red-500 text-[9px] sm:text-xs animate-pulse';
+                } else {
+                    heart.className = 'fa-solid fa-heart text-gray-700/60 text-[9px] sm:text-xs';
+                }
+                livesContainer.appendChild(heart);
+            }
+        }
+<!-- ... existing code ... -->
+        function startNewGame() {
+            sound.init();
+            lives = MAX_LIVES;
+            score = 0;
+            energyCollected = 0;
+            elapsedTime = 0;
+            invulnerableTimer = 0;
+            player.y = viewHeight / 2;
+            player.vy = 0;
+
+            unlockedWeapons = [WEAPONS.PISTOL];
+<!-- ... existing code ... -->
+                if (destroyed || proj.x < -50 || proj.x > viewWidth + 50 || proj.y < -50 || proj.y > viewHeight + 50) {
+                    projectiles.splice(i, 1);
+                }
+            }
+<!-- ... existing code ... -->
+            // Obstacles Collision
+            obstacles.forEach(obs => {
+                const screenX = obs.x - worldX + player.x;
+                if (screenX > -100 && screenX < viewWidth + 100) {
+                    const dx = player.x - screenX;
+                    const dy = player.y - obs.y;
+                    if (Math.sqrt(dx * dx + dy * dy) < player.radius + obs.radius * 0.85) {
+                        handleDamage();
+                    }
+                }
+            });
+
+            // Bright Celeste ATP Collectibles
+            energyMolecules.forEach(item => {
+                if (item.collected) return;
+                const screenX = item.x - worldX + player.x;
+                if (screenX > -50 && screenX < viewWidth + 50) {
+                    const dx = player.x - screenX;
+<!-- ... existing code ... -->
+            // Weapon Pickups Collection
+            weaponPickups.forEach(wp => {
+                if (wp.collected) return;
+                const screenX = wp.x - worldX + player.x;
+                if (screenX > -50 && screenX < viewWidth + 50) {
+                    const dx = player.x - screenX;
+<!-- ... existing code ... -->
+            // Heart Pickups
+            heartPickups.forEach(hp => {
+                if (hp.collected) return;
+                const screenX = hp.x - worldX + player.x;
+                if (screenX > -50 && screenX < viewWidth + 50) {
+                    const dx = player.x - screenX;
+<!-- ... existing code ... -->
+        function drawArteryWalls() {
+            ctx.save();
+            const step = 40;
+
+            // Top Artery Wall
+            ctx.fillStyle = '#881337';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            for (let px = 0; px <= viewWidth + step; px += step) {
+                const bounds = getArteryBounds(worldX + px);
+                ctx.lineTo(px, bounds.top);
+            }
+            ctx.lineTo(viewWidth, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            for (let px = 0; px <= viewWidth + step; px += step) {
+                const bounds = getArteryBounds(worldX + px);
+                if (px === 0) ctx.moveTo(px, bounds.top);
+                else ctx.lineTo(px, bounds.top);
+            }
+            ctx.stroke();
+
+            // Bottom Artery Wall
+            ctx.fillStyle = '#881337';
+            ctx.beginPath();
+            ctx.moveTo(0, viewHeight);
+            for (let px = 0; px <= viewWidth + step; px += step) {
+                const bounds = getArteryBounds(worldX + px);
+                ctx.lineTo(px, bounds.bottom);
+            }
+            ctx.lineTo(viewWidth, viewHeight);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            for (let px = 0; px <= viewWidth + step; px += step) {
+                const bounds = getArteryBounds(worldX + px);
+                if (px === 0) ctx.moveTo(px, bounds.bottom);
+                else ctx.lineTo(px, bounds.bottom);
+            }
+            ctx.stroke();
+
+            ctx.restore();
+        }
+<!-- ... existing code ... -->
+        function drawHeartGoal() {
+            const screenX = TOTAL_DISTANCE - worldX + player.x;
+            if (screenX < viewWidth + 350) {
+                const pulse = Math.sin(Date.now() * 0.005) * 12;
+                ctx.save();
+                ctx.translate(screenX + 160, viewHeight / 2 - 90);
+<!-- ... existing code ... -->
+        function drawBoss() {
+            if (!boss || !boss.alive) return;
+            const screenX = boss.x - worldX + player.x;
+            if (screenX > -150 && screenX < viewWidth + 150) {
+                ctx.save();
+<!-- ... existing code ... -->
+        function drawObstacles() {
+            obstacles.forEach(obs => {
+                const screenX = obs.x - worldX + player.x;
+                if (screenX > -100 && screenX < viewWidth + 100) {
+                    ctx.save();
+<!-- ... existing code ... -->
+            // Bright Celeste ATP Energy Items
+            energyMolecules.forEach(item => {
+                if (item.collected) return;
+                const screenX = item.x - worldX + player.x;
+                if (screenX > -50 && screenX < viewWidth + 50) {
+                    const bobbing = Math.sin(now * 0.006 + item.x) * 5;
+<!-- ... existing code ... -->
+            // Weapon Pickups with Logos
+            weaponPickups.forEach(wp => {
+                if (wp.collected) return;
+                const screenX = wp.x - worldX + player.x;
+                if (screenX > -50 && screenX < viewWidth + 50) {
+                    const bobbing = Math.cos(now * 0.006 + wp.x) * 6;
+<!-- ... existing code ... -->
+            // Heart Pickups
+            heartPickups.forEach(hp => {
+                if (hp.collected) return;
+                const screenX = hp.x - worldX + player.x;
+                if (screenX > -50 && screenX < viewWidth + 50) {
+                    const pulseScale = 1 + Math.sin(now * 0.008) * 0.15;
+<!-- ... existing code ... -->
+        function render() {
+            ctx.fillStyle = '#0d0208';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.scale(VIEW_SCALE, VIEW_SCALE);
+
+            drawArteryWalls();
+            drawHeartGoal();
+            drawBoss();
+            drawObstacles();
+            drawCollectibles();
+            drawAimLine();
+            drawParticles();
+            drawPlayer();
+
+            ctx.restore();
+        }
+<!-- ... existing code ... -->
